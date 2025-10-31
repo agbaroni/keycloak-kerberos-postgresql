@@ -1,0 +1,16 @@
+FROM quay.io/fedora/fedora-minimal:42
+
+RUN dnf install -y gzip java-21-openjdk-headless krb5-workstation tar tzdata \
+ && curl -JLk https://github.com/keycloak/keycloak/releases/download/26.4.2/keycloak-26.4.2.tar.gz > /tmp/keycloak-26.4.2.tar.gz \
+ && tar -xzf /tmp/keycloak-26.4.2.tar.gz -C /opt/ \
+ && chown root:root -R /opt/keycloak-26.4.2 \
+ && mv /opt/keycloak-26.4.2/conf/keycloak.conf{,.orig} \
+ && mv /etc/krb5.conf{,.orig}
+
+COPY --chmod=0644      krb5.conf     /etc/
+COPY --chmod=0644      jaas.conf     /etc/
+COPY --chown=root:root keycloak.conf /opt/keycloak-26.4.2/conf/
+
+ENV JAVA_OPTS_APPEND="-Djavax.security.auth.useSubjectCredsOnly=false -Djava.security.auth.login.config=/etc/jaas.conf -Djava.security.krb5.conf=/etc/krb5.conf -Dsun.security.krb5.debug=true -Dsun.security.jgss.debug=true"
+
+ENTRYPOINT [ "/opt/keycloak-26.4.2/bin/kc.sh", "start" ]

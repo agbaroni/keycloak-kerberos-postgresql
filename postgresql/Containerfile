@@ -1,0 +1,23 @@
+FROM quay.io/fedora/fedora-minimal:42
+
+RUN dnf install -y https://download.postgresql.org/pub/repos/yum/reporpms/F-42-x86_64/pgdg-fedora-repo-latest.noarch.rpm \
+ && dnf install -y krb5-workstation postgresql18-server tzdata \
+ && mv /etc/krb5.conf{,.orig}
+
+COPY --chmod=0644 krb5.conf       /etc/
+COPY --chmod=0644 postgres.keytab /etc/
+COPY --chmod=0755 start.sh        /usr/local/bin/
+
+USER postgres
+
+RUN /usr/pgsql-18/bin/pg_ctl -D /var/lib/pgsql/18/data -o '--encoding=UTF-8' initdb \
+ && mv /var/lib/pgsql/18/data/pg_hba.conf{,.orig} \
+ && mv /var/lib/pgsql/18/data/pg_ident.conf{,.orig}
+
+COPY --chown=postgres:postgres --chmod=0600 pg_hba.conf   /var/lib/pgsql/18/data/
+COPY --chown=postgres:postgres --chmod=0600 pg_ident.conf /var/lib/pgsql/18/data/
+
+ENTRYPOINT [ "/usr/local/bin/start.sh" ]
+
+# podman network create kerberos
+# podman run --rm --name postgresql-server --network=kerberos --hostname=dbms --detach --interactive --tty postgresql-server:latest
